@@ -1,4 +1,4 @@
-import type { ApplicationInput } from '@/types/application';
+import type { ApplicationInput, ApplicationOutput } from '@/types/application';
 
 export function buildApplicationPrompt(input: ApplicationInput): string {
   return `
@@ -45,5 +45,43 @@ export function buildApplicationPrompt(input: ApplicationInput): string {
       "suggested_resume_edits": ["Suggestion 1", "Suggestion 2"],
       "accuracy_warning": "A warning to the user to verify all rewritten details for accuracy."
     }
+  `;
+}
+
+export function buildApplicationRepairPrompt({
+  input,
+  invalidOutput,
+  failureReason,
+}: {
+  input: ApplicationInput;
+  invalidOutput: ApplicationOutput;
+  failureReason: string;
+}): string {
+  return `
+    Repair the following ApplicationOutput JSON so it passes output quality validation.
+
+    GENERIC FAILURE REASON:
+    ${failureReason}
+
+    STRICT REPAIR RULES:
+    1. Return the same ApplicationOutput JSON shape.
+    2. Return valid JSON only. Do not wrap output in markdown fences. Do not include prose outside the JSON object.
+    3. Remove placeholders like X%, XX%, X percent, $X, #X, and bracketed fill-in text.
+    4. Remove inflated language like expertly, perfectly, enthusiastic, proven ability, and align perfectly.
+    5. Do not suggest branded tools unless those tools appear in the resume text or job description.
+    6. Preserve only facts supported by the original resume text and job description.
+    7. Do not invent tools, metrics, achievements, companies, credentials, degrees, certifications, employers, titles, or experience.
+    8. If a useful detail is missing, describe it in suggested_resume_edits using plain language without placeholder examples.
+
+    ORIGINAL INPUT FOR GROUNDING:
+    - Target Job Title: ${input.targetJobTitle || 'Not specified'}
+    - Target Company: ${input.targetCompany || 'Not specified'}
+    - Desired Tone: ${input.desiredTone}
+    - Output Type: ${input.outputType}
+    - Resume Text: ${input.resumeText}
+    - Job Description: ${input.jobDescription}
+
+    INVALID APPLICATIONOUTPUT JSON TO REPAIR:
+    ${JSON.stringify(invalidOutput)}
   `;
 }

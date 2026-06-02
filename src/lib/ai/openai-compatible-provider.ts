@@ -1,10 +1,21 @@
 import type { AIProvider } from './provider';
 import type { ApplicationInput, ApplicationOutput } from '@/types/application';
-import { buildApplicationPrompt } from './prompt';
+import type { GenerationFailureCode } from '@/lib/analytics';
+import { buildApplicationPrompt, buildApplicationRepairPrompt } from './prompt';
 import {
   validateApplicationOutput,
   validateApplicationOutputQuality,
 } from '@/lib/validators';
+
+export class GenerationError extends Error {
+  constructor(
+    message: string,
+    public readonly code: GenerationFailureCode,
+  ) {
+    super(message);
+    this.name = 'GenerationError';
+  }
+}
 
 export class OpenAICompatibleProvider implements AIProvider {
   private readonly apiKey: string;
@@ -19,7 +30,32 @@ export class OpenAICompatibleProvider implements AIProvider {
 
   async generateApplicationPackage(input: ApplicationInput): Promise<ApplicationOutput> {
     const prompt = buildApplicationPrompt(input);
+    const parsedOutput = await this.requestAndValidateShape(prompt);
+    const qualityValidation = validateApplicationOutputQuality(parsedOutput);
 
+    if (qualityValidation.ok) {
+      return parsedOutput;
+    }
+
+    const repairPrompt = buildApplicationRepairPrompt({
+      input,
+      invalidOutput: parsedOutput,
+      failureReason: qualityValidation.reason,
+    });
+    const repairedOutput = await this.requestAndValidateShape(repairPrompt);
+    const repairQualityValidation = validateApplicationOutputQuality(repairedOutput);
+
+    if (!repairQualityValidation.ok) {
+      throw new GenerationError(
+        'AI repaired output failed quality validation.',
+        'quality_repair_failed',
+      );
+    }
+
+    return repairedOutput;
+  }
+
+  private async requestAndValidateShape(prompt: string): Promise<ApplicationOutput> {
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -34,14 +70,14 @@ export class OpenAICompatibleProvider implements AIProvider {
     });
 
     if (!response.ok) {
-      throw new Error('AI provider request failed.');
+      throw new GenerationError('AI provider request failed.', 'provider_error');
     }
 
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content;
 
     if (typeof content !== 'string') {
-      throw new Error('AI provider returned an invalid response.');
+      throw new GenerationError('AI provider returned no content.', 'missing_model_content');
     }
 
     let parsedOutput: unknown;
@@ -49,17 +85,14 @@ export class OpenAICompatibleProvider implements AIProvider {
     try {
       parsedOutput = JSON.parse(content);
     } catch {
-      throw new Error('AI provider returned invalid JSON.');
+      throw new GenerationError('AI output was not valid JSON.', 'invalid_json');
     }
 
     if (!validateApplicationOutput(parsedOutput)) {
-      throw new Error('AI provider returned an invalid output shape.');
-    }
-
-    const qualityValidation = validateApplicationOutputQuality(parsedOutput);
-
-    if (!qualityValidation.ok) {
-      throw new Error('AI output failed quality validation.');
+      throw new GenerationError(
+        'AI output did not match the expected shape.',
+        'invalid_output_shape',
+      );
     }
 
     return parsedOutput;

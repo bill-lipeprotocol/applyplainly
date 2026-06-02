@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { logGenerationEvent } from '@/lib/analytics';
+import type { GenerationFailureCode } from '@/lib/analytics';
+import { GenerationError } from '@/lib/ai/openai-compatible-provider';
 import { createAIProviderFromEnv } from '@/lib/ai/provider';
 import {
   estimateTokens,
@@ -48,11 +50,15 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ ok: true, data: result });
-  } catch {
+  } catch (error) {
+    const failureCode: GenerationFailureCode =
+      error instanceof GenerationError ? error.code : 'unknown_error';
+
     logGenerationEvent({
       ...analyticsMetadata,
       success: false,
       latency_ms: Date.now() - startedAt,
+      failure_code: failureCode,
     });
 
     return NextResponse.json(
