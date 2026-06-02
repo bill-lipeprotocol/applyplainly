@@ -12,6 +12,13 @@ export function buildApplicationPrompt(input: ApplicationInput): string {
     4. OUTCOME CLAIMS: Do not guarantee interviews, employment, hiring outcomes, ATS ranking, or recruiter responses.
     5. FORMAT: Return JSON only. Output must be a valid JSON object matching the ApplicationOutput schema. Do not wrap output in markdown fences. Do not include prose outside the JSON object.
     6. OUTPUT TYPE: Use empty strings or empty arrays for sections not requested by outputType, but preserve the full JSON shape.
+    7. NO PLACEHOLDERS: Do not include placeholders such as "X%", "[insert metric]", "[company]", "[job title]", "[add detail]", or any bracketed instructions inside rewritten resume bullets, professional summaries, or cover letters. Never include any bracketed placeholder text in any field. All returned text must be immediately usable after user review.
+    8. MISSING DETAILS: If a useful metric, tool, certification, or detail is missing, do not invent it and do not insert a placeholder. Write a truthful non-quantified version, then mention the missing detail in "suggested_resume_edits".
+    9. BULLET LIMIT: Return 5-10 rewritten resume bullets maximum. If the user provided fewer than 5 usable source details, return fewer rather than inventing bullets.
+    10. VERIFIABLE TONE: Avoid unsupported intensifiers and inflated language such as "expertly", "perfectly", "exceptional", "world-class", "proven", "enthusiastic", or "strong foundation" unless directly supported by the resume text. Prefer plain, verifiable language over salesy language.
+    11. COVER LETTER RESTRAINT: The cover letter should be concise, grounded, and should not overstate fit. Avoid phrases like "align perfectly" unless the resume directly supports that level of fit.
+    12. WHY FIELD: The "why_this_is_better" field may explain that adding a verified metric would strengthen the bullet, but the "rewritten_bullet" itself must remain copy-ready and must not contain placeholders.
+    13. KEYWORD ACCURACY: For "missing_or_weak_keywords", include only qualifications, tools, channels, or concepts that are actually present in the job description and missing or weak in the resume. Do not invent keywords.
 
     INPUT DATA:
     - Target Job Title: ${input.targetJobTitle || 'Not specified'}
@@ -28,8 +35,8 @@ export function buildApplicationPrompt(input: ApplicationInput): string {
       "rewritten_resume_bullets": [
         {
           "original_or_source_detail": "Original bullet point from resume",
-          "rewritten_bullet": "Improved bullet point focused on impact and JD keywords",
-          "why_this_is_better": "Reason for the change"
+          "rewritten_bullet": "Copy-ready rewritten bullet with no placeholders or unsupported metrics",
+          "why_this_is_better": "Reason for the change; may suggest adding a verified metric separately"
         }
       ],
       "missing_or_weak_keywords": ["Keyword 1", "Keyword 2"],

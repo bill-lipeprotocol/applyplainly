@@ -1,7 +1,10 @@
 import type { AIProvider } from './provider';
 import type { ApplicationInput, ApplicationOutput } from '@/types/application';
 import { buildApplicationPrompt } from './prompt';
-import { validateApplicationOutput } from '@/lib/validators';
+import {
+  validateApplicationOutput,
+  validateApplicationOutputQuality,
+} from '@/lib/validators';
 
 export class OpenAICompatibleProvider implements AIProvider {
   private readonly apiKey: string;
@@ -51,6 +54,12 @@ export class OpenAICompatibleProvider implements AIProvider {
 
     if (!validateApplicationOutput(parsedOutput)) {
       throw new Error('AI provider returned an invalid output shape.');
+    }
+
+    const qualityValidation = validateApplicationOutputQuality(parsedOutput);
+
+    if (!qualityValidation.ok) {
+      throw new Error('AI output failed quality validation.');
     }
 
     return parsedOutput;

@@ -24,6 +24,10 @@ const OUTPUT_TYPES: OutputType[] = [
 const MIN_RESUME_CHARS = 80;
 const MIN_JOB_DESCRIPTION_CHARS = 120;
 const MAX_TEXT_CHARS = 24000;
+const BRACKETED_PLACEHOLDER_PATTERN =
+  /\[[^\]]*\b(platform|insert|add|company|job|title|metric|percentage|number|detail|date|name|phone|email|customize|replace|fill)\b[^\]]*\]/i;
+const FORBIDDEN_PROMOTIONAL_LANGUAGE_PATTERN =
+  /\b(expertly|perfectly|exceptional|world-class|enthusiastic|proven ability|align perfectly|perfectly align|ideal candidate|uniquely qualified)\b/i;
 
 export interface ValidationResult {
   input?: ApplicationInput;
@@ -106,6 +110,27 @@ export function validateApplicationOutput(value: unknown): value is ApplicationO
   );
 }
 
+export function validateApplicationOutputQuality(output: ApplicationOutput):
+  | {
+      ok: true;
+    }
+  | {
+      ok: false;
+      reason: string;
+    } {
+  const visibleStrings = collectGeneratedVisibleStrings(output);
+
+  if (visibleStrings.some((text) => BRACKETED_PLACEHOLDER_PATTERN.test(text))) {
+    return { ok: false, reason: 'Generated output contained a placeholder.' };
+  }
+
+  if (visibleStrings.some((text) => FORBIDDEN_PROMOTIONAL_LANGUAGE_PATTERN.test(text))) {
+    return { ok: false, reason: 'Generated output contained unsupported promotional language.' };
+  }
+
+  return { ok: true };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -134,6 +159,7 @@ function isStringArray(value: unknown): value is string[] {
 function isRewrittenResumeBulletArray(value: unknown): boolean {
   return (
     Array.isArray(value) &&
+    value.length <= 10 &&
     value.every(
       (item) =>
         isRecord(item) &&
@@ -142,4 +168,19 @@ function isRewrittenResumeBulletArray(value: unknown): boolean {
         typeof item.why_this_is_better === 'string',
     )
   );
+}
+
+function collectGeneratedVisibleStrings(output: ApplicationOutput): string[] {
+  return [
+    output.resume_fit_summary,
+    output.improved_professional_summary,
+    ...output.rewritten_resume_bullets.flatMap((bullet) => [
+      bullet.rewritten_bullet,
+      bullet.why_this_is_better,
+    ]),
+    ...output.missing_or_weak_keywords,
+    output.cover_letter_draft,
+    ...output.suggested_resume_edits,
+    output.accuracy_warning,
+  ];
 }
