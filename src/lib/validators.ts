@@ -26,6 +26,8 @@ const MIN_JOB_DESCRIPTION_CHARS = 120;
 const MAX_TEXT_CHARS = 24000;
 const BRACKETED_PLACEHOLDER_PATTERN =
   /\[[^\]]*\b(platform|insert|add|company|job|title|metric|percentage|number|detail|date|name|phone|email|customize|replace|fill)\b[^\]]*\]/i;
+const PLACEHOLDER_METRIC_PATTERN =
+  /(?:\bX{1,3}\s*(?:%|percent)\b|\[\s*X{1,3}\s*%\s*\]|\bby\s+X{1,3}\b|\$X{1,3}\b|#X{1,3}\b|\b(?:handled|managed|served|supported|processed|completed|resolved|closed|saved|increased|decreased|reduced|improved|generated|delivered|coordinated|trained|onboarded|scheduled|followed up with)\s+X{1,3}\b|\bN\/A\b\s*(?:placeholder|fill|replace|customize|insert|add))/i;
 const FORBIDDEN_PROMOTIONAL_LANGUAGE_PATTERN =
   /\b(expertly|perfectly|exceptional|world-class|enthusiastic|proven ability|align perfectly|perfectly align|ideal candidate|uniquely qualified)\b/i;
 
@@ -122,6 +124,10 @@ export function validateApplicationOutputQuality(output: ApplicationOutput):
 
   if (visibleStrings.some((text) => BRACKETED_PLACEHOLDER_PATTERN.test(text))) {
     return { ok: false, reason: 'Generated output contained a placeholder.' };
+  }
+
+  if (visibleStrings.some((text) => PLACEHOLDER_METRIC_PATTERN.test(text))) {
+    return { ok: false, reason: 'Generated output contained a placeholder metric.' };
   }
 
   if (visibleStrings.some((text) => FORBIDDEN_PROMOTIONAL_LANGUAGE_PATTERN.test(text))) {
